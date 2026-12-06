@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purple bottle test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a late-night bar test rig, confident and simple.
+   IDEA: a camera viewfinder in a dark room, where one bottle lights up purple.
+   PICTURE: the viewfinder itself, large, the bottle rippling purple inside it.
+   COLOUR and TYPE: aubergine-black ground, electric purple, white; Archivo.
+   LAYOUT: title, viewfinder, controls, what Mirage found, notes. */
+:root{color-scheme:dark;--bg:#120a1c;--panel:#1d1229;--line:#3a2652;--ink:#f6f1fb;--soft:#bfb0d1;--purple:#a259ff;--hot:#d9b8ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,label.btn{font:600 16px Archivo,system-ui,sans-serif;min-height:48px;padding:0 20px;border-radius:999px;border:1.5px solid var(--purple);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button.main,label.main{background:var(--purple);color:#14091f;border-color:var(--purple)}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,14px) 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.gate{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:28px;margin-top:12px}
+.gate h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 12px;font-weight:800;text-wrap:balance}
+.gate p{color:var(--soft);margin:0 0 20px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+</style>
+<section class="gate" id="gate">
+  <h1>Turn a Smirnoff purple</h1>
+  <p>A prototype that finds a Smirnoff bottle or ready-to-drink pack in the camera and floods it with purple. It's for people of legal drinking age only.</p>
+  <p style="color:var(--ink);font-weight:600">Are you 18 or over?</p>
+  <div class="row"><button class="main" id="yes">Yes, I'm 18+</button><button id="no">No</button></div>
+  <p id="under" style="display:none;margin:16px 0 0;color:var(--hot)">Sorry, this experience is only for adults.</p>
+</section>
+
+<style>
+.app h1{font-size:clamp(28px,5.5vw,40px);line-height:1.05;margin:4px 0 6px;font-weight:800}
+.app .sub{color:var(--soft);margin:0 0 16px}
+.stage{position:relative;border-radius:20px;overflow:hidden;background:#07040b;border:1px solid var(--line);aspect-ratio:3/4;max-height:72vh;margin:0 auto;display:grid;place-items:center}
+.stage canvas{width:100%;height:100%;object-fit:contain;display:block}
+.stage video{display:none}
+.hud{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:rgba(18,10,28,.82);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--soft)}
+.pill.on{color:#14091f;background:var(--hot);border-color:var(--hot);font-weight:600}
+.empty[hidden]{display:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--soft)}
+.bar{width:min(260px,70%);height:6px;border-radius:9px;background:var(--line);margin:12px auto 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--purple)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.controls input{position:absolute;opacity:0;width:1px;height:1px}
+.note{font-size:14px;color:var(--soft);margin:0}
+</style>
+<section class="app" id="app" hidden>
+  <h1>Turn a Smirnoff purple</h1>
+  <p class="sub">Point at a Smirnoff vodka bottle, Smirnoff Ice or another ready-to-drink pack.</p>
+  <div class="stage" id="stage">
+    <canvas id="view" width="720" height="960" aria-label="Camera view with purple effect"></canvas>
+    <video id="video" playsinline muted></video>
+    <div class="empty" id="empty"><div><div id="loadMsg">Loading the vision model…</div><div class="bar"><i id="barFill"></i></div></div></div>
+    <div class="hud"><span class="pill" id="status">Starting</span><span class="pill" id="speed" hidden></span></div>
+  </div>
+  <div class="controls">
+    <button class="main" id="liveBtn" hidden>Start live camera</button>
+    <label class="btn main" id="snapLbl">Take a photo<input type="file" id="snap" accept="image/*" capture="environment"></label>
+    <label class="btn">Choose a photo<input type="file" id="pick" accept="image/*"></label>
+    <button id="replay" hidden>Replay effect</button>
+    <button id="debugBtn" aria-pressed="false">Show what Mirage sees</button>
+  </div>
+  <p class="note" id="modeNote"></p>
+</section>
+
+<style>
+.found{margin-top:22px;border-top:1px solid var(--line);padding-top:18px}
+.found h2{font-size:20px;margin:0 0 10px;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.card b{font-size:17px}.card span{color:var(--soft);font-size:14px}.card .pc{font-size:22px;font-weight:800;color:var(--hot);grid-row:span 2;align-self:center}
+.muted{color:var(--soft)}
+</style>
+<section class="found" id="foundSec" hidden>
+  <h2>What it found</h2>
+  <div id="found"><p class="muted">Nothing analysed yet.</p></div>
+</section>
+
+<style>
+.about{margin-top:28px;font-size:14px;color:var(--soft)}
+.about h2{font-size:17px;color:var(--ink);margin:0 0 6px;font-weight:600}
+.about p{margin:0 0 10px}
+.about a{color:var(--hot)}
+</style>
+<section class="about" id="about" hidden>
+  <h2>How it works</h2>
+  <p>Mirage, a 22 MB vision model from Cactus Compute, runs inside this page on your device. Nothing is uploaded. It outlines objects and reads text on them. When a bottle or can carries text that reads as "SMIRNOFF", the page paints the purple ripple inside that outline. Other words on the label decide the format: Ice, seltzer, mixed drink, flavoured or vodka.</p>
+  <p>Each analysis takes about 1 to 4 seconds depending on the phone, so in live mode the purple follows the bottle a little behind. Glare, a hand over the label or a very small bottle can make it miss.</p>
+  <p>Concept prototype only, not affiliated with or approved by Diageo. Mirage and the Cactus runtime are Apache 2.0 licensed (<a href="LICENSE.txt">licence</a>, <a href="https://huggingface.co/Cactus-Compute/mirage">model page</a>).</p>
+</section>
+
+</div>
+
+<script src="match.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const view = $('view'), ctx = view.getContext('2d'), video = $('video');
+const ANALYSE_MAX = 384;
+let worker, ready = false, busy = false, reqId = 0;
+let source = null;            // HTMLImageElement | HTMLVideoElement
+let mode = 'none';            // 'photo' | 'live'
+let products = [];            // current matches, mask in 0..1000 coords
+let rawData = null;
+let effectStart = 0, lostCount = 0, debug = false;
+const bubbles = Array.from({length: 18}, (_, i) => ({x: Math.random(), s: 0.3 + Math.random() * 0.7, o: Math.random(), r: 2 + Math.random() * 4}));
+
+$('yes').onclick = () => { $('gate').hidden = true; $('app').hidden = false; $('foundSec').hidden = false; $('about').hidden = false; start(); };
+$('no').onclick = () => { $('under').style.display = 'block'; };
+
+function setStatus(t, on) { const s = $('status'); s.textContent = t; s.classList.toggle('on', !!on); }
+
+function start() {
+  worker = new Worker('mirage-worker.js');
+  worker.onmessage = onWorker;
+  worker.onerror = e => { $('loadMsg').textContent = 'The vision model could not start in this browser.'; setStatus('Error'); };
+  worker.postMessage({type: 'init'});
+  setStatus('Loading model');
+  const canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  if (canLive) $('liveBtn').hidden = false;
+  $('modeNote').textContent = canLive
+    ? 'Live camera may be blocked inside Claude. If it is, take a photo instead.'
+    : 'Live camera is not available here, so take a photo of the bottle instead.';
+  requestAnimationFrame(render);
+}
+
+function onWorker(e) {
+  const m = e.data;
+  if (m.type === 'progress') {
+    $('barFill').style.width = Math.round(100 * m.loaded / m.total) + '%';
+    $('loadMsg').textContent = 'Loading the vision model… ' + (m.loaded / 1048576).toFixed(1) + ' of ' + (m.total / 1048576).toFixed(1) + ' MB';
+  } else if (m.type === 'ready') {
+    ready = true;
+    $('loadMsg').textContent = 'Ready. Take a photo of a Smirnoff bottle or can.';
+    $('barFill').parentElement.style.display = 'none';
+    setStatus('Ready');
+    if (source) analyse();
+  } else if (m.type === 'result') {
+    busy = false;
+    $('speed').hidden = false; $('speed').textContent = (m.ms / 1000).toFixed(1) + ' s per look';
+    handleResult(m.data);
+    if (mode === 'live') setTimeout(analyse, 30);
+  } else if (m.type === 'error') {
+    busy = false;
+    setStatus('Error');
+    $('loadMsg').textContent = 'Something went wrong: ' + m.message;
+    $('empty').hidden = false;
+  }
+}
+
+function handleResult(data) {
+  rawData = data;
+  const found = SmirnoffMatch.findProducts(data);
+  if (found.length) {
+    if (!products.length) effectStart = performance.now();
+    products = found; lostCount = 0;
+    setStatus(found.length > 1 ? found.length + ' Smirnoff products' : found[0].format, true);
+  } else {
+    lostCount++;
+    if (mode === 'photo' || lostCount > 2) { products = []; setStatus(mode === 'live' ? 'Looking for Smirnoff…' : 'No Smirnoff found'); }
+  }
+  $('replay').hidden = !products.length;
+  renderFound(found, data);
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function renderFound(found, data) {
+  const el = $('found');
+  if (!found.length) {
+    const words = (data.text || []).map(t => t.string).slice(0, 8);
+    el.innerHTML = '<p class="muted">No Smirnoff product spotted. ' + (words.length ? 'Text it read: ' + esc(words.join(', ')) + '. ' : '') + 'Try filling more of the frame with the label, facing the camera, in good light.</p>';
+    return;
+  }
+  el.innerHTML = found.map(p =>
+    '<div class="card"><b>' + esc(p.format) + ' ' + esc(p.shape) + '</b><div class="pc">' + p.confidence + '%</div>' +
+    '<span>Seen as "' + esc(p.object.name) + '", label read as "' + esc(p.brandText) + '"</span></div>').join('');
+}
+
+// ---------- input ----------
+function useImage(file) {
+  if (!file) return;
+  stopLive();
+  const img = new Image();
+  img.onload = () => { source = img; mode = 'photo'; products = []; sizeCanvas(img.naturalWidth, img.naturalHeight); $('empty').hidden = true; analyse(); };
+  img.src = URL.createObjectURL(file);
+}
+$('snap').onchange = e => useImage(e.target.files[0]);
+$('pick').onchange = e => useImage(e.target.files[0]);
+$('replay').onclick = () => { effectStart = performance.now(); };
+$('debugBtn').onclick = () => { debug = !debug; $('debugBtn').setAttribute('aria-pressed', debug); $('debugBtn').textContent = debug ? 'Hide what Mirage sees' : 'Show what Mirage sees'; };
+
+$('liveBtn').onclick = async () => {
+  if (mode === 'live') { stopLive(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1280}}, audio: false});
+    video.srcObject = stream; await video.play();
+    source = video; mode = 'live'; products = [];
+    sizeCanvas(video.videoWidth, video.videoHeight);
+    $('empty').hidden = true; $('liveBtn').textContent = 'Stop live camera';
+    setStatus(ready ? 'Looking for Smirnoff…' : 'Loading model');
+    analyse();
+  } catch (err) {
+    $('modeNote').textContent = 'Live camera is blocked here. Use "Take a photo" instead, or open the page from its own web address.';
+    $('liveBtn').hidden = true;
+  }
+};
+function stopLive() {
+  if (video.srcObject) { video.srcObject.getTracks().forEach(t => t.stop()); video.srcObject = null; }
+  if (mode === 'live') { mode = 'none'; source = null; products = []; $('empty').hidden = false; $('loadMsg').textContent = 'Camera stopped.'; }
+  $('liveBtn').textContent = 'Start live camera';
+}
+
+function sizeCanvas(w, h) {
+  const s = Math.min(1, 1080 / Math.max(w, h));
+  view.width = Math.round(w * s); view.height = Math.round(h * s);
+  $('stage').style.aspectRatio = w + ' / ' + h;
+}
+
+const grab = document.createElement('canvas'), gctx = grab.getContext('2d', {willReadFrequently: true});
+function analyse() {
+  if (!ready || busy || !source) return;
+  const w = source.naturalWidth || source.videoWidth, h = source.naturalHeight || source.videoHeight;
+  if (!w || !h) return;
+  const s = Math.min(1, ANALYSE_MAX / Math.max(w, h));
+  grab.width = Math.max(1, Math.round(w * s)); grab.height = Math.max(1, Math.round(h * s));
+  gctx.drawImage(source, 0, 0, grab.width, grab.height);
+  const px = gctx.getImageData(0, 0, grab.width, grab.height).data;
+  const rgb = new Uint8Array(grab.width * grab.height * 3);
+  for (let i = 0, j = 0; i < px.length; i += 4) { rgb[j++] = px[i]; rgb[j++] = px[i + 1]; rgb[j++] = px[i + 2]; }
+  busy = true;
+  if (mode === 'photo') setStatus('Looking for Smirnoff…');
+  worker.postMessage({type: 'describe', id: ++reqId, rgb, width: grab.width, height: grab.height}, [rgb.buffer]);
+}
+
+// ---------- drawing ----------
+function polyPath(c, mask, W, H) {
+  const pts = [];
+  for (let i = 0; i + 1 < mask.length; i += 2) pts.push([mask[i] * W / 1000, mask[i + 1] * H / 1000]);
+  c.beginPath();
+  const n = pts.length;
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let m = mid(pts[n - 1], pts[0]); c.moveTo(m[0], m[1]);
+  for (let i = 0; i < n; i++) { const p = pts[i], q = mid(p, pts[(i + 1) % n]); c.quadraticCurveTo(p[0], p[1], q[0], q[1]); }
+  c.closePath();
+}
+
+function waveY(x, base, amp, t, x0, w) {
+  const u = (x - x0) / Math.max(1, w);
+  return base + amp * (Math.sin(u * 9 - t * 5.2) + 0.55 * Math.sin(u * 17 + t * 7.1) + 0.3 * Math.sin(u * 31 - t * 3));
+}
+
+function drawEffect(p, now) {
+  const W = view.width, H = view.height, t = (now - effectStart) / 1000;
+  const b = p.bbox, x0 = b[0] * W / 1000, x1 = b[2] * W / 1000, y0 = b[1] * H / 1000, y1 = b[3] * H / 1000;
+  const bw = x1 - x0, bh = y1 - y0;
+  const fill = Math.min(1, t / 2.6), e = 0.5 - 0.5 * Math.cos(Math.PI * fill);
+  const level = y1 - (bh + bh * 0.08) * e;          // overshoots the top so the cap fills too
+  const amp = bh * 0.022 * (1.2 - 0.7 * e) + bh * 0.006;
+
+  ctx.save();
+  polyPath(ctx, p.mask, W, H); ctx.clip();
+
+  // Purple liquid below a rippling surface
+  ctx.beginPath(); ctx.moveTo(x0 - 4, y1 + 4);
+  for (let x = x0 - 4; x <= x1 + 4; x += 4) ctx.lineTo(x, waveY(x, level, amp, t, x0, bw));
+  ctx.lineTo(x1 + 4, y1 + 4); ctx.closePath();
+  ctx.globalCompositeOperation = 'color'; ctx.fillStyle = '#8b2cff'; ctx.fill();
+  ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(150,70,240,0.32)'; ctx.fill();
+  ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = 'rgba(120,40,200,0.10)'; ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  // Bright crest along the surface while it rises
+  if (fill < 1) {
+    ctx.beginPath();
+    for (let x = x0 - 4; x <= x1 + 4; x += 4) { const y = waveY(x, level, amp, t, x0, bw); x === x0 - 4 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.strokeStyle = 'rgba(235,210,255,0.85)'; ctx.lineWidth = Math.max(2, bh * 0.008); ctx.stroke();
+  }
+
+  // Ripple rings that keep travelling up the bottle after it's full
+  if (t > 2.4) {
+    for (let k = 0; k < 3; k++) {
+      const ph = ((t - 2.4) / 2.4 + k / 3) % 1;
+      const y = y1 - ph * bh * 1.05;
+      ctx.beginPath();
+      for (let x = x0 - 4; x <= x1 + 4; x += 5) { const yy = waveY(x, y, bh * 0.012, t + k, x0, bw); x === x0 - 4 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
+      ctx.strokeStyle = 'rgba(230,200,255,' + (0.45 * Math.sin(ph * Math.PI)).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(2, bh * 0.012); ctx.stroke();
+    }
+  }
+
+  // Bubbles rising through the purple
+  for (const bu of bubbles) {
+    const ph = (bu.o + t * 0.18 * bu.s) % 1;
+    const y = y1 - ph * bh, x = x0 + bw * (0.15 + 0.7 * bu.x) + Math.sin(t * 2 + bu.o * 9) * bw * 0.02;
+    if (y < waveY(x, level, amp, t, x0, bw)) continue;
+    ctx.beginPath(); ctx.arc(x, y, bu.r * bh / 600, 0, 7);
+    ctx.fillStyle = 'rgba(240,225,255,' + (0.5 * Math.sin(ph * Math.PI)).toFixed(3) + ')'; ctx.fill();
+  }
+  ctx.restore();
+
+  // Soft glow around the outline once it's full
+  if (t > 2.0) {
+    const a = Math.min(1, (t - 2.0) / 0.6) * (0.55 + 0.25 * Math.sin(t * 2.6));
+    ctx.save(); polyPath(ctx, p.mask, W, H);
+    ctx.shadowColor = 'rgba(170,90,255,' + a + ')'; ctx.shadowBlur = Math.max(12, bh * 0.05);
+    ctx.strokeStyle = 'rgba(200,150,255,' + a + ')'; ctx.lineWidth = Math.max(2, bh * 0.006); ctx.stroke(); ctx.restore();
+  }
+}
+
+function drawDebug() {
+  if (!rawData) return;
+  const W = view.width, H = view.height;
+  ctx.save(); ctx.font = '600 ' + Math.max(12, Math.round(W / 45)) + 'px Archivo, sans-serif'; ctx.lineWidth = 2;
+  for (const o of rawData.objects || []) {
+    if (!o.bbox) continue;
+    const [a, b, c, d] = o.bbox.map((v, i) => v * (i % 2 ? H : W) / 1000);
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.strokeRect(a, b, c - a, d - b);
+    ctx.fillStyle = 'rgba(0,0,0,.65)'; const label = o.name + ' ' + Math.round((o.score || 0) * 100) + '%';
+    ctx.fillRect(a, b, ctx.measureText(label).width + 8, Math.max(16, W / 38)); ctx.fillStyle = '#fff'; ctx.fillText(label, a + 4, b + Math.max(13, W / 48));
+  }
+  for (const t of rawData.text || []) {
+    if (!t.bbox) continue;
+    const [a, b, c, d] = t.bbox.map((v, i) => v * (i % 2 ? H : W) / 1000);
+    ctx.strokeStyle = '#ffd400'; ctx.strokeRect(a, b, c - a, d - b);
+    ctx.fillStyle = '#ffd400'; ctx.fillText(t.string, a, d + Math.max(14, W / 44));
+  }
+  ctx.restore();
+}
+
+function render(now) {
+  if (source && (mode === 'photo' || (mode === 'live' && video.readyState >= 2))) {
+    ctx.drawImage(source, 0, 0, view.width, view.height);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const p of products) drawEffect(p, still ? effectStart + 9000 : now);
+    if (debug) drawDebug();
+  }
+  requestAnimationFrame(render);
+}
+}
+</script>
+</body>
+</html>
