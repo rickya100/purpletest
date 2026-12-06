@@ -1,14 +1,27 @@
 // Decides which Mirage objects are Smirnoff products and which format they are.
-// Edit FORMATS to add new products: first rule whose keywords appear in the label text wins.
+// Edit BRANDS to add products: each brand lists its formats, and the first whose keywords appear on the label wins.
 (function (root) {
-  const BRAND = 'SMIRNOFF';
-
-  const FORMATS = [
-    { id: 'ice',     name: 'Smirnoff Ice',          keywords: ['ICE', 'ORIGINAL'] },
-    { id: 'seltzer', name: 'Smirnoff Seltzer',      keywords: ['SELTZER', 'SPARKLING'] },
-    { id: 'mixed',   name: 'Smirnoff mixed drink',  keywords: ['COLA', 'LEMONADE', 'TONIC', 'GINGER', 'LIME', 'MIXED', 'SPRITZ', 'CRUSH', 'PREMIX'] },
-    { id: 'flavour', name: 'Smirnoff flavoured',    keywords: ['RASPBERRY', 'MANGO', 'PASSION', 'BERRY', 'APPLE', 'WATERMELON', 'VANILLA', 'ORANGE', 'CITRUS'] },
-    { id: 'vodka',   name: 'Smirnoff vodka',        keywords: ['VODKA', 'LITER', 'LITRE', 'TRIPLE', 'DISTILLED', 'RED', 'BLACK', 'BLUE', '21', '70CL', '35CL', '1L'] }
+  // Brands to look for. Each has its own formats; the first format whose keywords appear on the label wins.
+  // Greenall's is a TEST brand so the prototype can be tried without a Smirnoff bottle: delete it before any real use.
+  const BRANDS = [
+    {
+      name: 'Smirnoff', key: 'SMIRNOFF', fragments: /MIRN|IRNOF|SMIRN/,
+      formats: [
+        { id: 'ice',     name: 'Smirnoff Ice',         keywords: ['ICE', 'ORIGINAL'] },
+        { id: 'seltzer', name: 'Smirnoff Seltzer',     keywords: ['SELTZER', 'SPARKLING'] },
+        { id: 'mixed',   name: 'Smirnoff mixed drink', keywords: ['COLA', 'LEMONADE', 'TONIC', 'GINGER', 'LIME', 'MIXED', 'SPRITZ', 'CRUSH', 'PREMIX'] },
+        { id: 'flavour', name: 'Smirnoff flavoured',   keywords: ['RASPBERRY', 'MANGO', 'PASSION', 'BERRY', 'APPLE', 'WATERMELON', 'VANILLA', 'ORANGE', 'CITRUS'] },
+        { id: 'vodka',   name: 'Smirnoff vodka',       keywords: ['VODKA', 'LITER', 'LITRE', 'TRIPLE', 'DISTILLED', 'RED', 'BLACK', 'BLUE', '21', '70CL', '35CL', '1L'] }
+      ]
+    },
+    {
+      name: "Greenall's", key: 'GREENALLS', test: true, fragments: /GREENAL|REENALL|EENALLS/,
+      formats: [
+        { id: 'gin-tonic', name: "Greenall's gin and tonic", keywords: ['TONIC', 'CAN', 'MIXED', 'PREMIX'] },
+        { id: 'gin-flav',  name: "Greenall's flavoured gin", keywords: ['BLOOD', 'ORANGE', 'BLACKBERRY', 'BERRY', 'WILD', 'SICILIAN', 'LEMON', 'PEACH', 'RHUBARB', 'PINK', 'SLOE', 'ELDERFLOWER'] },
+        { id: 'gin',       name: "Greenall's gin",           keywords: ['GIN', 'LONDON', 'DRY', 'ORIGINAL', 'DISTILLED', '1761', 'BOTANICAL'] }
+      ]
+    }
   ];
 
   // Object names Mirage uses for drinks containers. Caps, labels and logos are parts, not containers.
@@ -28,14 +41,14 @@
   }
 
   // OCR on a 22 MB model is noisy ("GMIRNOFF", "LMIRNOR", "Smirnet"), so match loosely.
-  function brandScore(str) {
-    const s = clean(str);
+  function brandScore(str, brand) {
+    const s = clean(str), key = brand.key;
     if (s.length < 5) return 0;
-    if (/MIRN|IRNOF|SMIRN/.test(s)) return 1;
+    if (brand.fragments.test(s)) return 1;
     let best = 99;
-    for (let len = 6; len <= 10; len++)
+    for (let len = key.length - 2; len <= key.length + 2; len++)
       for (let i = 0; i + len <= Math.max(s.length, len); i++)
-        best = Math.min(best, lev(s.slice(i, i + len), BRAND));
+        best = Math.min(best, lev(s.slice(i, i + len), key));
     return best <= 2 ? 1 : best === 3 ? 0.6 : 0;
   }
 
@@ -46,7 +59,7 @@
   }
   function area(b) { return Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]); }
 
-  function classify(texts, container) {
+  function classify(texts, brand) {
     const tokens = texts.map(t => clean(t.string)).filter(Boolean);
     const joined = ' ' + tokens.join(' ') + ' ';
     const hit = (k) => {
@@ -55,7 +68,7 @@
       // Tolerate one misread or a dropped last letter: "ORIOINAL", "ORIGINA".
       return tokens.some(t => t.length >= k.length - 1 && lev(t.slice(0, k.length), k) <= 1);
     };
-    for (const f of FORMATS)
+    for (const f of brand.formats)
       for (const k of f.keywords)
         if (hit(k)) return f;
     return null;
@@ -74,14 +87,17 @@
   function findProducts(data) {
     const objects = (data && data.objects) || [];
     const texts = (data && data.text) || [];
-    const brandHits = texts.filter(t => brandScore(t.string) > 0);
+    const brandHits = [];
+    for (const t of texts)
+      for (const b of BRANDS)
+        if (brandScore(t.string, b) > 0) { brandHits.push({ hit: t, brand: b }); break; }
     if (!brandHits.length) return [];
 
     const containers = objects.filter(o => CONTAINER.test(o.name) && !PART.test(o.name) && o.bbox);
     const results = [];
     const used = new Set();
 
-    for (const hit of brandHits) {
+    for (const { hit, brand } of brandHits) {
       const c = centre(hit.bbox);
       let owner = containers
         .filter(o => inside(c, o.bbox, 0.08))
@@ -93,12 +109,14 @@
       if (!owner || used.has(owner)) continue;
       used.add(owner);
       const own = texts.filter(t => t.bbox && inside(centre(t.bbox), owner.bbox, 0.05));
-      const fmt = classify(own, owner);
+      const fmt = classify(own, brand);
       results.push({
         object: owner,
         bbox: owner.bbox,
         mask: owner.mask && owner.mask.length >= 6 ? owner.mask : boxPoly(owner.bbox),
-        format: fmt ? fmt.name : 'Smirnoff',
+        brand: brand.name,
+        test: !!brand.test,
+        format: fmt ? fmt.name : brand.name,
         formatId: fmt ? fmt.id : 'unknown',
         shape: shape(owner),
         confidence: Math.round(Math.min(1, (owner.score || 0.5) * 0.5 + (hit.score || 0.5) * 0.6) * 100),
@@ -110,7 +128,7 @@
 
   function boxPoly(b) { return [b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3]]; }
 
-  const api = { findProducts, brandScore, FORMATS };
+  const api = { findProducts, brandScore, BRANDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SmirnoffMatch = api;
 })(typeof self !== 'undefined' ? self : this);

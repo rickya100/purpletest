@@ -59,6 +59,7 @@ button:focus-visible,label.btn:focus-within{outline:3px solid var(--hot);outline
 <section class="app" id="app" hidden>
   <h1>Turn a Smirnoff purple</h1>
   <p class="sub">Point at a Smirnoff vodka bottle, Smirnoff Ice or another ready-to-drink pack.</p>
+  <p class="sub" style="margin-top:-8px;font-size:14px">Test mode: a Greenall's gin bottle works too.</p>
   <div class="stage" id="stage">
     <canvas id="view" width="720" height="960" aria-label="Camera view with purple effect"></canvas>
     <video id="video" playsinline muted></video>
@@ -166,7 +167,7 @@ function handleResult(data) {
   if (found.length) {
     if (!products.length) effectStart = performance.now();
     products = found; lostCount = 0;
-    setStatus(found.length > 1 ? found.length + ' Smirnoff products' : found[0].format, true);
+    setStatus(found.length > 1 ? found.length + ' products found' : found[0].format, true);
   } else {
     lostCount++;
     if (mode === 'photo' || lostCount > 2) { products = []; setStatus(mode === 'live' ? 'Looking for Smirnoff…' : 'No Smirnoff found'); }
@@ -180,11 +181,11 @@ function renderFound(found, data) {
   const el = $('found');
   if (!found.length) {
     const words = (data.text || []).map(t => t.string).slice(0, 8);
-    el.innerHTML = '<p class="muted">No Smirnoff product spotted. ' + (words.length ? 'Text it read: ' + esc(words.join(', ')) + '. ' : '') + 'Try filling more of the frame with the label, facing the camera, in good light.</p>';
+    el.innerHTML = '<p class="muted">No Smirnoff (or test Greenall's) product spotted. ' + (words.length ? 'Text it read: ' + esc(words.join(', ')) + '. ' : '') + 'Try filling more of the frame with the label, facing the camera, in good light.</p>';
     return;
   }
   el.innerHTML = found.map(p =>
-    '<div class="card"><b>' + esc(p.format) + ' ' + esc(p.shape) + '</b><div class="pc">' + p.confidence + '%</div>' +
+    '<div class="card"><b>' + esc(p.format) + ' ' + esc(p.shape) + (p.test ? ' (test brand)' : '') + '</b><div class="pc">' + p.confidence + '%</div>' +
     '<span>Seen as "' + esc(p.object.name) + '", label read as "' + esc(p.brandText) + '"</span></div>').join('');
 }
 
