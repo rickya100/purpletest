@@ -181,7 +181,7 @@ function renderFound(found, data) {
   const el = $('found');
   if (!found.length) {
     const words = (data.text || []).map(t => t.string).slice(0, 8);
-    el.innerHTML = '<p class="muted">No Smirnoff (or test Greenall's) product spotted. ' + (words.length ? 'Text it read: ' + esc(words.join(', ')) + '. ' : '') + 'Try filling more of the frame with the label, facing the camera, in good light.</p>';
+    el.innerHTML = '<p class="muted">No Smirnoff (or test Greenall\'s) product spotted. ' + (words.length ? 'Text it read: ' + esc(words.join(', ')) + '. ' : '') + 'Try filling more of the frame with the label, facing the camera, in good light.</p>';
     return;
   }
   el.innerHTML = found.map(p =>
