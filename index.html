@@ -72,6 +72,7 @@ button:focus-visible,label.btn:focus-within{outline:3px solid var(--hot);outline
     <label class="btn">Choose a photo<input type="file" id="pick" accept="image/*"></label>
     <button id="replay" hidden>Replay effect</button>
     <button id="debugBtn" aria-pressed="false">Show what Mirage sees</button>
+    <button id="outlineBtn" aria-pressed="true">Outline: clean</button>
   </div>
   <p class="note" id="modeNote"></p>
 </section>
@@ -96,7 +97,7 @@ button:focus-visible,label.btn:focus-within{outline:3px solid var(--hot);outline
 </style>
 <section class="about" id="about" hidden>
   <h2>How it works</h2>
-  <p>Mirage, a 22 MB vision model from Cactus Compute, runs inside this page on your device. Nothing is uploaded. It outlines objects and reads text on them. When a bottle or can carries text that reads as "SMIRNOFF", the page paints the purple ripple inside that outline. Other words on the label decide the format: Ice, seltzer, mixed drink, flavoured or vodka.</p>
+  <p>Mirage, a 22 MB vision model from Cactus Compute, runs inside this page on your device. Nothing is uploaded. It outlines objects and reads text on them. The page then rebuilds Mirage's rough outline as a clean, symmetrical bottle shape, smoothed between looks in live mode. When a bottle or can carries text that reads as "SMIRNOFF", the page paints the purple ripple inside that outline. Other words on the label decide the format: Ice, seltzer, mixed drink, flavoured or vodka.</p>
   <p>Each analysis takes about 1 to 4 seconds depending on the phone, so in live mode the purple follows the bottle a little behind. Glare, a hand over the label or a very small bottle can make it miss.</p>
   <p>Concept prototype only, not affiliated with or approved by Diageo. Mirage and the Cactus runtime are Apache 2.0 licensed (<a href="LICENSE.txt">licence</a>, <a href="https://huggingface.co/Cactus-Compute/mirage">model page</a>).</p>
 </section>
@@ -104,6 +105,7 @@ button:focus-visible,label.btn:focus-within{outline:3px solid var(--hot);outline
 </div>
 
 <script src="match.js"></script>
+<script src="silhouette.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -161,9 +163,25 @@ function onWorker(e) {
   }
 }
 
+function boxOf(m) {
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (let i = 0; i + 1 < m.length; i += 2) { a = Math.min(a, m[i]); c = Math.max(c, m[i]); b = Math.min(b, m[i + 1]); d = Math.max(d, m[i + 1]); }
+  return [a, b, c, d];
+}
+let cleanOutline = true;
 function handleResult(data) {
   rawData = data;
   const found = SmirnoffMatch.findProducts(data);
+  const aspect = view.height / Math.max(1, view.width);
+  found.forEach((p, i) => {
+    const sil = Silhouette.build(p.mask, p.bbox, aspect);
+    if (!sil) { p.clean = p.mask; p.cleanBox = p.bbox; return; }
+    // Live mode: ease towards the new outline instead of jumping, so it doesn't jitter.
+    const prev = mode === 'live' && products[i] && products[i].profile;
+    p.profile = prev ? Silhouette.blend(prev, sil.profile, 0.55) : sil.profile;
+    p.clean = prev ? Silhouette.toMask(p.profile, aspect) : sil.mask;
+    p.cleanBox = boxOf(p.clean);
+  });
   if (found.length) {
     if (!products.length) effectStart = performance.now();
     products = found; lostCount = 0;
@@ -200,6 +218,7 @@ function useImage(file) {
 $('snap').onchange = e => useImage(e.target.files[0]);
 $('pick').onchange = e => useImage(e.target.files[0]);
 $('replay').onclick = () => { effectStart = performance.now(); };
+$('outlineBtn').onclick = () => { cleanOutline = !cleanOutline; $('outlineBtn').setAttribute('aria-pressed', cleanOutline); $('outlineBtn').textContent = cleanOutline ? 'Outline: clean' : 'Outline: raw Mirage'; };
 $('debugBtn').onclick = () => { debug = !debug; $('debugBtn').setAttribute('aria-pressed', debug); $('debugBtn').textContent = debug ? 'Hide what Mirage sees' : 'Show what Mirage sees'; };
 
 $('liveBtn').onclick = async () => {
@@ -264,14 +283,15 @@ function waveY(x, base, amp, t, x0, w) {
 
 function drawEffect(p, now) {
   const W = view.width, H = view.height, t = (now - effectStart) / 1000;
-  const b = p.bbox, x0 = b[0] * W / 1000, x1 = b[2] * W / 1000, y0 = b[1] * H / 1000, y1 = b[3] * H / 1000;
+  const mask = cleanOutline && p.clean ? p.clean : p.mask;
+  const b = cleanOutline && p.cleanBox ? p.cleanBox : p.bbox, x0 = b[0] * W / 1000, x1 = b[2] * W / 1000, y0 = b[1] * H / 1000, y1 = b[3] * H / 1000;
   const bw = x1 - x0, bh = y1 - y0;
   const fill = Math.min(1, t / 2.6), e = 0.5 - 0.5 * Math.cos(Math.PI * fill);
   const level = y1 - (bh + bh * 0.08) * e;          // overshoots the top so the cap fills too
   const amp = bh * 0.022 * (1.2 - 0.7 * e) + bh * 0.006;
 
   ctx.save();
-  polyPath(ctx, p.mask, W, H); ctx.clip();
+  polyPath(ctx, mask, W, H); ctx.clip();
 
   // Purple liquid below a rippling surface
   ctx.beginPath(); ctx.moveTo(x0 - 4, y1 + 4);
@@ -314,7 +334,7 @@ function drawEffect(p, now) {
   // Soft glow around the outline once it's full
   if (t > 2.0) {
     const a = Math.min(1, (t - 2.0) / 0.6) * (0.55 + 0.25 * Math.sin(t * 2.6));
-    ctx.save(); polyPath(ctx, p.mask, W, H);
+    ctx.save(); polyPath(ctx, mask, W, H);
     ctx.shadowColor = 'rgba(170,90,255,' + a + ')'; ctx.shadowBlur = Math.max(12, bh * 0.05);
     ctx.strokeStyle = 'rgba(200,150,255,' + a + ')'; ctx.lineWidth = Math.max(2, bh * 0.006); ctx.stroke(); ctx.restore();
   }
@@ -323,6 +343,7 @@ function drawEffect(p, now) {
 function drawDebug() {
   if (!rawData) return;
   const W = view.width, H = view.height;
+  for (const p of products) { polyPath(ctx, p.mask, W, H); ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 2; ctx.stroke(); }
   ctx.save(); ctx.font = '600 ' + Math.max(12, Math.round(W / 45)) + 'px Archivo, sans-serif'; ctx.lineWidth = 2;
   for (const o of rawData.objects || []) {
     if (!o.bbox) continue;
