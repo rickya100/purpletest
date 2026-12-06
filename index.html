@@ -129,8 +129,9 @@ function start() {
   setStatus('Loading model');
   const canLive = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   if (canLive) $('liveBtn').hidden = false;
+  const framed = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
   $('modeNote').textContent = canLive
-    ? 'Live camera may be blocked inside Claude. If it is, take a photo instead.'
+    ? (framed ? 'Live camera may be blocked inside Claude. If it is, take a photo instead.' : 'Tap "Start live camera" and allow camera access. Hold the bottle so the label faces you.')
     : 'Live camera is not available here, so take a photo of the bottle instead.';
   requestAnimationFrame(render);
 }
