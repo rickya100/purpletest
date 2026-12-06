@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Purple bottle AR test</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120a1c;--panel:rgba(18,10,28,.86);--line:#3a2652;--ink:#f6f1fb;--soft:#bfb0d1;--purple:#a259ff;--hot:#d9b8ff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow:hidden}
+#ar{position:fixed;inset:0}
+#ar video{object-fit:cover}
+button,a.btn{font:600 16px Archivo,system-ui,sans-serif;min-height:48px;padding:0 20px;border-radius:999px;border:1.5px solid var(--purple);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;text-decoration:none}
+button.main{background:var(--purple);color:#14091f}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.top{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 14px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:10;pointer-events:none}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--soft);pointer-events:auto}
+.pill.on{background:var(--hot);color:#14091f;border-color:var(--hot);font-weight:600}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:10px 14px max(14px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;z-index:10}
+.bottom button{background:var(--panel)}
+.start{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.card{max-width:440px;border:1px solid var(--line);background:#1d1229;border-radius:20px;padding:26px}
+.card h1{font-size:clamp(28px,7vw,38px);line-height:1.05;margin:0 0 12px;font-weight:800}
+.card p{color:var(--soft);margin:0 0 16px}
+.card img{width:96px;float:right;margin:0 0 8px 12px;border-radius:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(52vw,240px);aspect-ratio:540/780;border:2px dashed rgba(217,184,255,.75);border-radius:14px;z-index:5;pointer-events:none;display:grid;place-items:end center}
+.hint span{transform:translateY(34px);background:var(--panel);padding:4px 10px;border-radius:999px;font-size:13px;color:var(--soft);white-space:nowrap}
+.mindar-ui-overlay{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/" } }
+</script>
+</head>
+<body>
+<div id="ar"></div>
+
+<div class="top"><span class="pill" id="status">Not started</span><a class="pill" href="../" style="text-decoration:none">2D version</a></div>
+<div class="hint" id="hint" hidden><span>Fit the Greenall's label in here</span></div>
+<div class="bottom" id="controls" hidden>
+  <button id="replay">Replay</button>
+  <button id="tint" aria-pressed="false">Look: liquid</button>
+  <button id="stop">Stop</button>
+</div>
+
+<section class="start" id="start">
+  <div class="card">
+    <img src="label-target.jpg" alt="The Greenall's label the camera looks for">
+    <h1>Purple bottle, in 3D</h1>
+    <p>Point your camera at the front label of a Greenall's Original London Dry Gin bottle. A 3D bottle locks onto the real one and fills with rippling purple.</p>
+    <p>Test prototype for people of legal drinking age. The camera feed stays on your phone.</p>
+    <p style="color:var(--ink);font-weight:600;margin-bottom:12px">Are you 18 or over?</p>
+    <div class="row"><button class="main" id="go">Yes, start camera</button><a class="btn" href="../">No</a></div>
+    <p id="err" style="color:var(--hot);margin:14px 0 0" hidden></p>
+  </div>
+</section>
+
+<script type="module">
+import * as THREE from 'three';
+import { MindARThree } from './lib/mindar/mindar-image-three.prod.js';
+
+// Greenall's bottle traced from a straight-on photo, in label-target units:
+// [height, half-width]; the label's centre is 0,0 and the target is 1 unit wide.
+const PROFILE = [[-1.9667,0.5083],[-1.9444,0.5354],[-1.9111,0.5528],[-1.8778,0.5611],[-1.8444,0.5653],[-1.8111,0.5667],[-1.7778,0.566],[-1.7444,0.5653],[-1.7111,0.566],[-1.6778,0.5667],[-1.6444,0.5674],[-1.6111,0.5687],[-1.5778,0.5694],[-1.5444,0.5694],[-1.5111,0.5687],[-1.4778,0.5674],[-1.4444,0.5667],[-1.4111,0.5667],[-1.3778,0.5667],[-1.3444,0.5667],[-1.3111,0.5667],[-1.2778,0.5667],[-1.2444,0.5667],[-1.2111,0.5667],[-1.1778,0.5667],[-1.1444,0.5667],[-1.1111,0.5667],[-1.0778,0.5667],[-1.0444,0.5667],[-1.0111,0.5667],[-0.9778,0.5667],[-0.9444,0.5667],[-0.9111,0.5667],[-0.8778,0.5667],[-0.8444,0.5667],[-0.8111,0.5667],[-0.7778,0.5667],[-0.7444,0.5667],[-0.7111,0.5667],[-0.6778,0.5667],[-0.6444,0.5667],[-0.6111,0.5667],[-0.5778,0.5667],[-0.5444,0.5667],[-0.5111,0.5667],[-0.4778,0.5674],[-0.4444,0.5687],[-0.4111,0.5694],[-0.3778,0.5694],[-0.3444,0.5694],[-0.3111,0.5694],[-0.2778,0.5694],[-0.2444,0.5694],[-0.2111,0.5701],[-0.1778,0.5715],[-0.1444,0.5715],[-0.1111,0.5701],[-0.0778,0.5701],[-0.0444,0.5715],[-0.0111,0.5722],[0.0222,0.5722],[0.0556,0.5722],[0.0889,0.5722],[0.1222,0.5722],[0.1556,0.5722],[0.1889,0.5722],[0.2222,0.5722],[0.2556,0.5722],[0.2889,0.5722],[0.3222,0.5722],[0.3556,0.5722],[0.3889,0.5722],[0.4222,0.5722],[0.4556,0.5722],[0.4889,0.5722],[0.5222,0.5729],[0.5556,0.5736],[0.5889,0.5729],[0.6222,0.5729],[0.6556,0.5743],[0.6889,0.575],[0.7222,0.575],[0.7556,0.5743],[0.7889,0.5715],[0.8222,0.5625],[0.8556,0.5431],[0.8889,0.5139],[0.9222,0.4771],[0.9556,0.4354],[0.9889,0.3917],[1.0222,0.3479],[1.0556,0.3028],[1.0889,0.2611],[1.1222,0.2347],[1.1556,0.2215],[1.1889,0.2153],[1.2222,0.2132],[1.2556,0.2118],[1.2889,0.2111],[1.3222,0.2111],[1.3556,0.2111],[1.3889,0.2111],[1.4222,0.2111],[1.4556,0.2118],[1.4889,0.2132],[1.5222,0.2139],[1.5556,0.2132],[1.5889,0.2118],[1.6222,0.2111],[1.6556,0.2111],[1.6889,0.2111],[1.7222,0.2069],[1.7556,0.2027],[1.7889,0.2076],[1.8222,0.2139],[1.8556,0.216],[1.8889,0.2167],[1.9222,0.2146],[1.9556,0.2083],[1.9889,0.2035],[2.0222,0.2042],[2.0556,0.2063],[2.0889,0.1979],[2.1222,0.1694]];
+const LIQUID_TOP = 1.40;      // just under the cap
+const DEPTH = 0.62;           // body depth as a share of its width (square-ish flask)
+const SEG = 56;
+
+const $ = id => document.getElementById(id);
+const setStatus = (t, on) => { $('status').textContent = t; $('status').classList.toggle('on', !!on); };
+
+function bodyHalfWidth() { return Math.max(...PROFILE.map(p => p[1])); }
+
+// Rounded-rectangle body that becomes round at the neck: a superellipse ring per profile row.
+function bottleGeometry(scale, yMax) {
+  const rows = PROFILE.filter(p => p[0] <= yMax);
+  const maxW = bodyHalfWidth();
+  const pos = [], idx = [];
+  rows.forEach(([y, hw]) => {
+    const k = Math.min(1, Math.max(0, (hw / maxW - 0.35) / 0.55));   // 0 at the neck, 1 on the body
+    const n = 2 + 2.5 * k, depth = 1 + (DEPTH - 1) * k;
+    const a = hw * scale, b = hw * depth * scale;
+    for (let s = 0; s <= SEG; s++) {
+      const t = s / SEG * Math.PI * 2, c = Math.cos(t), si = Math.sin(t);
+      pos.push(a * Math.sign(c) * Math.abs(c) ** (2 / n), y, b * Math.sign(si) * Math.abs(si) ** (2 / n));
+    }
+  });
+  const R = SEG + 1;
+  for (let r = 0; r < rows.length - 1; r++)
+    for (let s = 0; s < SEG; s++) {
+      const i = r * R + s;
+      idx.push(i, i + R, i + 1, i + 1, i + R, i + R + 1);
+    }
+  // Base cap
+  const base = pos.length / 3; pos.push(0, rows[0][0], 0);
+  for (let s = 0; s < SEG; s++) idx.push(base, s + 1, s);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+const yMin = PROFILE[0][0];
+const liquidMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { uFill: { value: 0 }, uTime: { value: 0 }, uFull: { value: 0 }, uAlpha: { value: 0.78 },
+              yMin: { value: yMin }, yMax: { value: LIQUID_TOP } },
+  vertexShader: `
+    varying vec3 vPos; varying vec3 vN; varying vec3 vV;
+    void main(){ vPos = position; vN = normalize(normalMatrix * normal);
+      vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `
+    uniform float uFill, uTime, uFull, uAlpha, yMin, yMax;
+    varying vec3 vPos; varying vec3 vN; varying vec3 vV;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+    void main(){
+      float h = yMax - yMin;
+      float ang = atan(vPos.z, vPos.x);
+      float amp = h * (0.018 * (1.2 - 0.8 * uFull) + 0.004);
+      float level = yMin + (h * 1.02) * uFill + amp * (sin(ang * 3.0 - uTime * 4.5) + 0.55 * sin(ang * 7.0 + uTime * 6.3) + 0.3 * sin(vPos.x * 18.0 - uTime * 3.0));
+      if (vPos.y > level) discard;
+      vec3 deep = vec3(0.33, 0.07, 0.72), bright = vec3(0.62, 0.30, 1.0);
+      float g = (vPos.y - yMin) / h;
+      vec3 col = mix(deep, bright, 0.35 + 0.45 * g);
+      // bright crest just under the moving surface
+      col += vec3(0.9, 0.8, 1.0) * smoothstep(h * 0.025, 0.0, level - vPos.y) * (1.0 - uFull * 0.6);
+      // ripple rings travelling up once full
+      for (int k = 0; k < 3; k++) {
+        float ph = fract(uTime * 0.38 + float(k) / 3.0);
+        float ry = yMin + ph * h * 1.05 + 0.01 * h * sin(ang * 4.0 + uTime * 3.0 + float(k));
+        col += vec3(0.85, 0.7, 1.0) * uFull * 0.55 * sin(ph * 3.1416) * smoothstep(h * 0.012, 0.0, abs(vPos.y - ry));
+      }
+      // bubbles rising
+      vec2 cell = vec2(ang * 5.0, (vPos.y - uTime * 0.35) * 14.0);
+      vec2 id = floor(cell), f = fract(cell) - 0.5;
+      float rnd = hash(id);
+      col += vec3(1.0, 0.95, 1.0) * step(0.86, rnd) * smoothstep(0.16, 0.05, length(f + (vec2(hash(id+3.1), hash(id+7.7)) - 0.5) * 0.5)) * 0.6;
+      // rim glow
+      float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
+      col += vec3(0.75, 0.55, 1.0) * fr * 0.8;
+      gl_FragColor = vec4(col, uAlpha * (0.75 + 0.25 * fr));
+    }`
+});
+
+const glassMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.FrontSide,
+  uniforms: { uOn: { value: 0 }, uTime: { value: 0 } },
+  vertexShader: `varying vec3 vN; varying vec3 vV;
+    void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float uOn, uTime; varying vec3 vN; varying vec3 vV;
+    void main(){ float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
+      gl_FragColor = vec4(vec3(0.82, 0.65, 1.0), uOn * fr * (0.55 + 0.2 * sin(uTime * 2.6))); }`
+});
+
+let mindar, running = false, fillStart = 0, lastSeen = 0, tracked = false;
+
+function buildBottle(anchor) {
+  const group = new THREE.Group();
+  const axisZ = -bodyHalfWidth() * DEPTH;          // label sits on the front face; the bottle's axis is behind it
+  const liquid = new THREE.Mesh(bottleGeometry(0.97, LIQUID_TOP), liquidMat);
+  const glass = new THREE.Mesh(bottleGeometry(1.01, 1.45), glassMat);
+  liquid.position.z = glass.position.z = axisZ;
+  liquid.renderOrder = 1; glass.renderOrder = 2;
+  group.add(liquid, glass);
+  anchor.group.add(group);
+}
+
+async function start() {
+  $('err').hidden = true;
+  setStatus('Starting camera…');
+  try {
+    mindar = new MindARThree({
+      container: $('ar'),
+      imageTargetSrc: './greenalls.mind',
+      uiLoading: 'no', uiScanning: 'no', uiError: 'no',
+      filterMinCF: 0.0001, filterBeta: 0.004,       // smoother, slightly slower to follow
+      warmupTolerance: 3, missTolerance: 6
+    });
+    const { renderer, scene, camera } = mindar;
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const anchor = mindar.addAnchor(0);
+    buildBottle(anchor);
+    anchor.onTargetFound = () => {
+      tracked = true;
+      if (performance.now() - lastSeen > 1500) fillStart = performance.now();
+      setStatus("Greenall's locked", true); $('hint').hidden = true;
+    };
+    anchor.onTargetLost = () => { tracked = false; lastSeen = performance.now(); setStatus('Looking for the label…'); $('hint').hidden = false; };
+    await mindar.start();
+    running = true;
+    $('start').hidden = true; $('controls').hidden = false; $('hint').hidden = false;
+    setStatus('Looking for the label…');
+    renderer.setAnimationLoop(() => {
+      const now = performance.now();
+      if (tracked) lastSeen = now;
+      const t = (now - fillStart) / 1000;
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const fill = still ? 1 : Math.min(1, t / 2.6);
+      liquidMat.uniforms.uFill.value = 0.5 - 0.5 * Math.cos(Math.PI * fill);
+      liquidMat.uniforms.uFull.value = Math.min(1, Math.max(0, (t - 2.4) / 0.6));
+      liquidMat.uniforms.uTime.value = still ? 0 : now / 1000;
+      glassMat.uniforms.uTime.value = now / 1000;
+      glassMat.uniforms.uOn.value = Math.min(1, Math.max(0, (t - 2.0) / 0.6));
+      renderer.render(scene, camera);
+    });
+  } catch (e) {
+    setStatus('Camera error');
+    $('err').hidden = false;
+    $('err').textContent = 'The camera could not start: ' + (e && e.message || e) + '. Allow camera access and try again.';
+  }
+}
+
+$('go').onclick = start;
+$('replay').onclick = () => { fillStart = performance.now(); };
+$('stop').onclick = () => { if (mindar && running) { mindar.renderer.setAnimationLoop(null); mindar.stop(); running = false; } location.reload(); };
+let tint = false;
+$('tint').onclick = () => {
+  tint = !tint;
+  const c = $('ar').querySelector('canvas');
+  if (c) c.style.mixBlendMode = tint ? 'color' : 'normal';
+  liquidMat.uniforms.uAlpha.value = tint ? 1.0 : 0.78;
+  $('tint').textContent = tint ? 'Look: tint' : 'Look: liquid';
+  $('tint').setAttribute('aria-pressed', tint);
+};
+</script>
+</body>
+</html>
