@@ -27,7 +27,8 @@ button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .card img{width:96px;float:right;margin:0 0 8px 12px;border-radius:8px}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 .hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62vw,280px);aspect-ratio:1/1;border:2px dashed rgba(217,184,255,.75);border-radius:14px;z-index:5;pointer-events:none;display:grid;place-items:end center}
-.hint span{transform:translateY(34px);background:var(--panel);padding:4px 10px;border-radius:999px;font-size:13px;color:var(--soft);white-space:nowrap}
+.hint{place-items:start center}
+.hint span{transform:translateY(-38px);background:var(--panel);padding:4px 10px;border-radius:999px;font-size:13px;color:var(--soft);white-space:nowrap}
 .mindar-ui-overlay{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -159,7 +160,42 @@ function makeGlassMat() { return new THREE.ShaderMaterial({
       gl_FragColor = vec4(vec3(0.82, 0.65, 1.0), uOn * fr * (0.55 + 0.2 * sin(uTime * 2.6))); }`
 }); }
 
-let mindar, running = false, fillStart = 0, lastSeen = 0, tracked = false;
+let mindar, running = false, fillStart = 0, lastSeen = -1e9;
+const states = [];
+
+// The tracker's reading of the label's tilt is unreliable on a curved label, and the bottle extends
+// well beyond the label, so small angle errors swing its ends a long way. Bottles stand upright, so
+// take only the label's position, size and sideways roll, keep the bottle facing the camera, and
+// smooth those few numbers. Show it only once they've held steady for a few frames.
+function checkPose(st, now) {
+  const e = st.anchor.group.matrix.elements;
+  const scale = Math.hypot(e[0], e[1], e[2]) || 1;
+  const facing = e[10] / scale > 0.45;                            // label within ~63 degrees of facing the camera
+  const roll = Math.atan2(e[1], e[0]);
+  const cur = { x: e[12], y: e[13], z: e[14], s: scale, roll };
+  if (st.prev) {
+    const d = Math.hypot(cur.x - st.prev.x, cur.y - st.prev.y, cur.z - st.prev.z) / scale;
+    const ds = Math.abs(cur.s / st.prev.s - 1);
+    st.stable = (d < 0.08 && ds < 0.08 && Math.abs(cur.roll - st.prev.roll) < 0.08 && facing) ? st.stable + 1 : 0;
+  }
+  st.prev = cur;
+  // Smoothed pose: snap on first sight, then ease.
+  const k = st.pose ? 0.45 : 1;
+  st.pose = st.pose || { ...cur };
+  for (const key of ['x', 'y', 'z', 's', 'roll']) st.pose[key] += (cur[key] - st.pose[key]) * k;
+  st.root.matrix.compose(
+    new THREE.Vector3(st.pose.x, st.pose.y, st.pose.z),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), st.pose.roll),
+    new THREE.Vector3(st.pose.s, st.pose.s, st.pose.s));
+  if (!st.shown && st.stable >= 6) {
+    st.shown = true;
+    if (now - lastSeen > 1500) fillStart = now;
+    setStatus(st.bottle.name + ' locked', true);
+  } else if (st.shown && !facing) {
+    st.shown = false; lastSeen = now; setStatus('Turn the label towards you');
+  }
+  st.root.visible = st.shown;
+}
 
 const mats = [];      // [{liquid, glass}] per bottle
 function buildBottle(anchor, bottle) {
@@ -172,7 +208,12 @@ function buildBottle(anchor, bottle) {
   liquid.position.z = glass.position.z = axisZ;
   liquid.renderOrder = 1; glass.renderOrder = 2;
   group.add(liquid, glass);
-  anchor.group.add(group);
+  const root = new THREE.Group();
+  root.matrixAutoUpdate = false;
+  root.visible = false;
+  root.add(group);
+  mindar.scene.add(root);
+  return root;
 }
 
 async function start() {
@@ -183,20 +224,21 @@ async function start() {
       container: $('ar'),
       imageTargetSrc: './greenalls.mind', maxTrack: 1,
       uiLoading: 'no', uiScanning: 'no', uiError: 'no',
-      filterMinCF: 0.0001, filterBeta: 0.004,       // smoother, slightly slower to follow
-      warmupTolerance: 3, missTolerance: 6
+      filterMinCF: 0.001, filterBeta: 10,           // follows quick moves without lagging behind
+      warmupTolerance: 5, missTolerance: 2           // need 5 clean detections to start; drop fast when lost
     });
     const { renderer, scene, camera } = mindar;
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     BOTTLES.forEach((bottle, i) => {
       const anchor = mindar.addAnchor(i);
-      buildBottle(anchor, bottle);
-      anchor.onTargetFound = () => {
-        tracked = true;
-        if (performance.now() - lastSeen > 1500) fillStart = performance.now();
-        setStatus(bottle.name + ' locked', true); $('hint').hidden = true;
+      const st = { anchor, bottle, root: buildBottle(anchor, bottle), stable: 0, shown: false, prev: null, pose: null };
+      states.push(st);
+      anchor.onTargetFound = () => { st.stable = 0; st.prev = null; st.pose = null; setStatus('Locking on…'); $('hint').hidden = true; };
+      anchor.onTargetLost = () => {
+        if (st.shown) lastSeen = performance.now();
+        st.shown = false; st.root.visible = false;
+        setStatus('Looking for the label…'); $('hint').hidden = false;
       };
-      anchor.onTargetLost = () => { tracked = false; lastSeen = performance.now(); setStatus('Looking for the label…'); $('hint').hidden = false; };
     });
     await mindar.start();
     running = true;
@@ -204,7 +246,8 @@ async function start() {
     setStatus('Looking for the label…');
     renderer.setAnimationLoop(() => {
       const now = performance.now();
-      if (tracked) lastSeen = now;
+      for (const st of states) if (st.anchor.group.visible) checkPose(st, now);
+      if (states.some(st => st.shown)) lastSeen = now;
       const t = (now - fillStart) / 1000;
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const fill = still ? 1 : Math.min(1, t / 2.6);
