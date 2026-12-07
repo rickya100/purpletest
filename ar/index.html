@@ -26,7 +26,7 @@ button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .card p{color:var(--soft);margin:0 0 16px}
 .card img{width:96px;float:right;margin:0 0 8px 12px;border-radius:8px}
 .row{display:flex;flex-wrap:wrap;gap:10px}
-.hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(52vw,240px);aspect-ratio:540/780;border:2px dashed rgba(217,184,255,.75);border-radius:14px;z-index:5;pointer-events:none;display:grid;place-items:end center}
+.hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62vw,280px);aspect-ratio:1/1;border:2px dashed rgba(217,184,255,.75);border-radius:14px;z-index:5;pointer-events:none;display:grid;place-items:end center}
 .hint span{transform:translateY(34px);background:var(--panel);padding:4px 10px;border-radius:999px;font-size:13px;color:var(--soft);white-space:nowrap}
 .mindar-ui-overlay{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -39,7 +39,7 @@ button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 <div id="ar"></div>
 
 <div class="top"><span class="pill" id="status">Not started</span><a class="pill" href="../" style="text-decoration:none">2D version</a></div>
-<div class="hint" id="hint" hidden><span>Fit the Greenall's label in here</span></div>
+<div class="hint" id="hint" hidden><span>Fill this with the green Greenall's label</span></div>
 <div class="bottom" id="controls" hidden>
   <button id="replay">Replay</button>
   <button id="tint" aria-pressed="false">Look: liquid</button>
@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
   <div class="card">
     <img src="label-target.jpg" alt="The Greenall's label the camera looks for">
     <h1>Purple bottle, in 3D</h1>
-    <p>Point your camera at the front label of a Greenall's Original London Dry Gin bottle. A 3D bottle locks onto the real one and fills with rippling purple.</p>
+    <p>Point your camera at the front label of a Greenall's Original London Dry Gin bottle (70cl or 1 litre). A 3D bottle locks onto the real one and fills with rippling purple.</p>
     <p>Test prototype for people of legal drinking age. The camera feed stays on your phone.</p>
     <p style="color:var(--ink);font-weight:600;margin-bottom:12px">Are you 18 or over?</p>
     <div class="row"><button class="main" id="go">Yes, start camera</button><a class="btn" href="../">No</a></div>
@@ -64,20 +64,25 @@ import { MindARThree } from './lib/mindar/mindar-image-three.prod.js';
 
 // Greenall's bottle traced from a straight-on photo, in label-target units:
 // [height, half-width]; the label's centre is 0,0 and the target is 1 unit wide.
-const PROFILE = [[-1.9667,0.5083],[-1.9444,0.5354],[-1.9111,0.5528],[-1.8778,0.5611],[-1.8444,0.5653],[-1.8111,0.5667],[-1.7778,0.566],[-1.7444,0.5653],[-1.7111,0.566],[-1.6778,0.5667],[-1.6444,0.5674],[-1.6111,0.5687],[-1.5778,0.5694],[-1.5444,0.5694],[-1.5111,0.5687],[-1.4778,0.5674],[-1.4444,0.5667],[-1.4111,0.5667],[-1.3778,0.5667],[-1.3444,0.5667],[-1.3111,0.5667],[-1.2778,0.5667],[-1.2444,0.5667],[-1.2111,0.5667],[-1.1778,0.5667],[-1.1444,0.5667],[-1.1111,0.5667],[-1.0778,0.5667],[-1.0444,0.5667],[-1.0111,0.5667],[-0.9778,0.5667],[-0.9444,0.5667],[-0.9111,0.5667],[-0.8778,0.5667],[-0.8444,0.5667],[-0.8111,0.5667],[-0.7778,0.5667],[-0.7444,0.5667],[-0.7111,0.5667],[-0.6778,0.5667],[-0.6444,0.5667],[-0.6111,0.5667],[-0.5778,0.5667],[-0.5444,0.5667],[-0.5111,0.5667],[-0.4778,0.5674],[-0.4444,0.5687],[-0.4111,0.5694],[-0.3778,0.5694],[-0.3444,0.5694],[-0.3111,0.5694],[-0.2778,0.5694],[-0.2444,0.5694],[-0.2111,0.5701],[-0.1778,0.5715],[-0.1444,0.5715],[-0.1111,0.5701],[-0.0778,0.5701],[-0.0444,0.5715],[-0.0111,0.5722],[0.0222,0.5722],[0.0556,0.5722],[0.0889,0.5722],[0.1222,0.5722],[0.1556,0.5722],[0.1889,0.5722],[0.2222,0.5722],[0.2556,0.5722],[0.2889,0.5722],[0.3222,0.5722],[0.3556,0.5722],[0.3889,0.5722],[0.4222,0.5722],[0.4556,0.5722],[0.4889,0.5722],[0.5222,0.5729],[0.5556,0.5736],[0.5889,0.5729],[0.6222,0.5729],[0.6556,0.5743],[0.6889,0.575],[0.7222,0.575],[0.7556,0.5743],[0.7889,0.5715],[0.8222,0.5625],[0.8556,0.5431],[0.8889,0.5139],[0.9222,0.4771],[0.9556,0.4354],[0.9889,0.3917],[1.0222,0.3479],[1.0556,0.3028],[1.0889,0.2611],[1.1222,0.2347],[1.1556,0.2215],[1.1889,0.2153],[1.2222,0.2132],[1.2556,0.2118],[1.2889,0.2111],[1.3222,0.2111],[1.3556,0.2111],[1.3889,0.2111],[1.4222,0.2111],[1.4556,0.2118],[1.4889,0.2132],[1.5222,0.2139],[1.5556,0.2132],[1.5889,0.2118],[1.6222,0.2111],[1.6556,0.2111],[1.6889,0.2111],[1.7222,0.2069],[1.7556,0.2027],[1.7889,0.2076],[1.8222,0.2139],[1.8556,0.216],[1.8889,0.2167],[1.9222,0.2146],[1.9556,0.2083],[1.9889,0.2035],[2.0222,0.2042],[2.0556,0.2063],[2.0889,0.1979],[2.1222,0.1694]];
-const LIQUID_TOP = 1.40;      // just under the cap
+// Bottle shapes in each label target's units: [height, half-width]; the label's centre is 0,0 and the target is 1 unit wide.
+// 0: 70cl bottle with the newer full label, traced from a product photo.
+// 1: 1 litre bottle with the green band and white sticker, traced from a phone screenshot.
+const BOTTLES = [
+  { name: "Greenall's 70cl", profile: [[-1.9667,0.5083],[-1.9444,0.5354],[-1.9111,0.5528],[-1.8778,0.5611],[-1.8444,0.5653],[-1.8111,0.5667],[-1.7778,0.566],[-1.7444,0.5653],[-1.7111,0.566],[-1.6778,0.5667],[-1.6444,0.5674],[-1.6111,0.5687],[-1.5778,0.5694],[-1.5444,0.5694],[-1.5111,0.5687],[-1.4778,0.5674],[-1.4444,0.5667],[-1.4111,0.5667],[-1.3778,0.5667],[-1.3444,0.5667],[-1.3111,0.5667],[-1.2778,0.5667],[-1.2444,0.5667],[-1.2111,0.5667],[-1.1778,0.5667],[-1.1444,0.5667],[-1.1111,0.5667],[-1.0778,0.5667],[-1.0444,0.5667],[-1.0111,0.5667],[-0.9778,0.5667],[-0.9444,0.5667],[-0.9111,0.5667],[-0.8778,0.5667],[-0.8444,0.5667],[-0.8111,0.5667],[-0.7778,0.5667],[-0.7444,0.5667],[-0.7111,0.5667],[-0.6778,0.5667],[-0.6444,0.5667],[-0.6111,0.5667],[-0.5778,0.5667],[-0.5444,0.5667],[-0.5111,0.5667],[-0.4778,0.5674],[-0.4444,0.5687],[-0.4111,0.5694],[-0.3778,0.5694],[-0.3444,0.5694],[-0.3111,0.5694],[-0.2778,0.5694],[-0.2444,0.5694],[-0.2111,0.5701],[-0.1778,0.5715],[-0.1444,0.5715],[-0.1111,0.5701],[-0.0778,0.5701],[-0.0444,0.5715],[-0.0111,0.5722],[0.0222,0.5722],[0.0556,0.5722],[0.0889,0.5722],[0.1222,0.5722],[0.1556,0.5722],[0.1889,0.5722],[0.2222,0.5722],[0.2556,0.5722],[0.2889,0.5722],[0.3222,0.5722],[0.3556,0.5722],[0.3889,0.5722],[0.4222,0.5722],[0.4556,0.5722],[0.4889,0.5722],[0.5222,0.5729],[0.5556,0.5736],[0.5889,0.5729],[0.6222,0.5729],[0.6556,0.5743],[0.6889,0.575],[0.7222,0.575],[0.7556,0.5743],[0.7889,0.5715],[0.8222,0.5625],[0.8556,0.5431],[0.8889,0.5139],[0.9222,0.4771],[0.9556,0.4354],[0.9889,0.3917],[1.0222,0.3479],[1.0556,0.3028],[1.0889,0.2611],[1.1222,0.2347],[1.1556,0.2215],[1.1889,0.2153],[1.2222,0.2132],[1.2556,0.2118],[1.2889,0.2111],[1.3222,0.2111],[1.3556,0.2111],[1.3889,0.2111],[1.4222,0.2111],[1.4556,0.2118],[1.4889,0.2132],[1.5222,0.2139],[1.5556,0.2132],[1.5889,0.2118],[1.6222,0.2111],[1.6556,0.2111],[1.6889,0.2111],[1.7222,0.2069],[1.7556,0.2027],[1.7889,0.2076],[1.8222,0.2139],[1.8556,0.216],[1.8889,0.2167],[1.9222,0.2146],[1.9556,0.2083],[1.9889,0.2035],[2.0222,0.2042],[2.0556,0.2063],[2.0889,0.1979],[2.1222,0.1694]], liquidTop: 1.40, glassTop: 1.45 },
+  { name: "Greenall's 1 litre", profile: [[-1.615, 0.6], [-1.6, 0.655], [-1.57, 0.69], [-1.524, 0.705], [-1.4, 0.71], [-1.0, 0.71], [0, 0.71], [1.0, 0.71], [1.25, 0.705], [1.34, 0.69], [1.432, 0.66], [1.54, 0.61], [1.651, 0.55], [1.76, 0.47], [1.87, 0.38], [1.95, 0.31], [2.016, 0.26], [2.089, 0.24], [2.3, 0.237], [2.46, 0.24], [2.491, 0.28], [3.0, 0.28], [3.39, 0.275]], liquidTop: 2.40, glassTop: 2.46 }
+];
 const DEPTH = 0.62;           // body depth as a share of its width (square-ish flask)
 const SEG = 56;
 
 const $ = id => document.getElementById(id);
 const setStatus = (t, on) => { $('status').textContent = t; $('status').classList.toggle('on', !!on); };
 
-function bodyHalfWidth() { return Math.max(...PROFILE.map(p => p[1])); }
+function bodyHalfWidth(profile) { return Math.max(...profile.map(p => p[1])); }
 
 // Rounded-rectangle body that becomes round at the neck: a superellipse ring per profile row.
-function bottleGeometry(scale, yMax) {
-  const rows = PROFILE.filter(p => p[0] <= yMax);
-  const maxW = bodyHalfWidth();
+function bottleGeometry(profile, scale, yMax) {
+  const rows = profile.filter(p => p[0] <= yMax);
+  const maxW = bodyHalfWidth(profile);
   const pos = [], idx = [];
   rows.forEach(([y, hw]) => {
     const k = Math.min(1, Math.max(0, (hw / maxW - 0.35) / 0.55));   // 0 at the neck, 1 on the body
@@ -103,11 +108,10 @@ function bottleGeometry(scale, yMax) {
   return g;
 }
 
-const yMin = PROFILE[0][0];
-const liquidMat = new THREE.ShaderMaterial({
+function makeLiquidMat(yMin, yMax) { return new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
   uniforms: { uFill: { value: 0 }, uTime: { value: 0 }, uFull: { value: 0 }, uAlpha: { value: 0.78 },
-              yMin: { value: yMin }, yMax: { value: LIQUID_TOP } },
+              yMin: { value: yMin }, yMax: { value: yMax } },
   vertexShader: `
     varying vec3 vPos; varying vec3 vN; varying vec3 vV;
     void main(){ vPos = position; vN = normalize(normalMatrix * normal);
@@ -143,9 +147,9 @@ const liquidMat = new THREE.ShaderMaterial({
       col += vec3(0.75, 0.55, 1.0) * fr * 0.8;
       gl_FragColor = vec4(col, uAlpha * (0.75 + 0.25 * fr));
     }`
-});
+}); }
 
-const glassMat = new THREE.ShaderMaterial({
+function makeGlassMat() { return new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: THREE.FrontSide,
   uniforms: { uOn: { value: 0 }, uTime: { value: 0 } },
   vertexShader: `varying vec3 vN; varying vec3 vV;
@@ -153,15 +157,18 @@ const glassMat = new THREE.ShaderMaterial({
   fragmentShader: `uniform float uOn, uTime; varying vec3 vN; varying vec3 vV;
     void main(){ float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
       gl_FragColor = vec4(vec3(0.82, 0.65, 1.0), uOn * fr * (0.55 + 0.2 * sin(uTime * 2.6))); }`
-});
+}); }
 
 let mindar, running = false, fillStart = 0, lastSeen = 0, tracked = false;
 
-function buildBottle(anchor) {
+const mats = [];      // [{liquid, glass}] per bottle
+function buildBottle(anchor, bottle) {
   const group = new THREE.Group();
-  const axisZ = -bodyHalfWidth() * DEPTH;          // label sits on the front face; the bottle's axis is behind it
-  const liquid = new THREE.Mesh(bottleGeometry(0.97, LIQUID_TOP), liquidMat);
-  const glass = new THREE.Mesh(bottleGeometry(1.01, 1.45), glassMat);
+  const axisZ = -bodyHalfWidth(bottle.profile) * DEPTH;   // label sits on the front face; the bottle's axis is behind it
+  const m = { liquid: makeLiquidMat(bottle.profile[0][0], bottle.liquidTop), glass: makeGlassMat() };
+  mats.push(m);
+  const liquid = new THREE.Mesh(bottleGeometry(bottle.profile, 0.97, bottle.liquidTop), m.liquid);
+  const glass = new THREE.Mesh(bottleGeometry(bottle.profile, 1.01, bottle.glassTop), m.glass);
   liquid.position.z = glass.position.z = axisZ;
   liquid.renderOrder = 1; glass.renderOrder = 2;
   group.add(liquid, glass);
@@ -174,21 +181,23 @@ async function start() {
   try {
     mindar = new MindARThree({
       container: $('ar'),
-      imageTargetSrc: './greenalls.mind',
+      imageTargetSrc: './greenalls.mind', maxTrack: 1,
       uiLoading: 'no', uiScanning: 'no', uiError: 'no',
       filterMinCF: 0.0001, filterBeta: 0.004,       // smoother, slightly slower to follow
       warmupTolerance: 3, missTolerance: 6
     });
     const { renderer, scene, camera } = mindar;
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    const anchor = mindar.addAnchor(0);
-    buildBottle(anchor);
-    anchor.onTargetFound = () => {
-      tracked = true;
-      if (performance.now() - lastSeen > 1500) fillStart = performance.now();
-      setStatus("Greenall's locked", true); $('hint').hidden = true;
-    };
-    anchor.onTargetLost = () => { tracked = false; lastSeen = performance.now(); setStatus('Looking for the label…'); $('hint').hidden = false; };
+    BOTTLES.forEach((bottle, i) => {
+      const anchor = mindar.addAnchor(i);
+      buildBottle(anchor, bottle);
+      anchor.onTargetFound = () => {
+        tracked = true;
+        if (performance.now() - lastSeen > 1500) fillStart = performance.now();
+        setStatus(bottle.name + ' locked', true); $('hint').hidden = true;
+      };
+      anchor.onTargetLost = () => { tracked = false; lastSeen = performance.now(); setStatus('Looking for the label…'); $('hint').hidden = false; };
+    });
     await mindar.start();
     running = true;
     $('start').hidden = true; $('controls').hidden = false; $('hint').hidden = false;
@@ -199,11 +208,15 @@ async function start() {
       const t = (now - fillStart) / 1000;
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const fill = still ? 1 : Math.min(1, t / 2.6);
-      liquidMat.uniforms.uFill.value = 0.5 - 0.5 * Math.cos(Math.PI * fill);
-      liquidMat.uniforms.uFull.value = Math.min(1, Math.max(0, (t - 2.4) / 0.6));
-      liquidMat.uniforms.uTime.value = still ? 0 : now / 1000;
-      glassMat.uniforms.uTime.value = now / 1000;
-      glassMat.uniforms.uOn.value = Math.min(1, Math.max(0, (t - 2.0) / 0.6));
+      const fillV = 0.5 - 0.5 * Math.cos(Math.PI * fill), fullV = Math.min(1, Math.max(0, (t - 2.4) / 0.6));
+      const glassOn = Math.min(1, Math.max(0, (t - 2.0) / 0.6));
+      for (const m of mats) {
+        m.liquid.uniforms.uFill.value = fillV;
+        m.liquid.uniforms.uFull.value = fullV;
+        m.liquid.uniforms.uTime.value = still ? 0 : now / 1000;
+        m.glass.uniforms.uTime.value = now / 1000;
+        m.glass.uniforms.uOn.value = glassOn;
+      }
       renderer.render(scene, camera);
     });
   } catch (e) {
@@ -221,7 +234,7 @@ $('tint').onclick = () => {
   tint = !tint;
   const c = $('ar').querySelector('canvas');
   if (c) c.style.mixBlendMode = tint ? 'color' : 'normal';
-  liquidMat.uniforms.uAlpha.value = tint ? 1.0 : 0.78;
+  for (const m of mats) m.liquid.uniforms.uAlpha.value = tint ? 1.0 : 0.78;
   $('tint').textContent = tint ? 'Look: tint' : 'Look: liquid';
   $('tint').setAttribute('aria-pressed', tint);
 };
